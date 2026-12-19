@@ -1684,7 +1684,7 @@ class XFCEMenuWindow(Gtk.Window):
         except Exception:
             pass
 
-        program_text_color, program_message_color, search_text_color = self.get_program_text_colors()
+        program_text_color, program_message_color, _ = self.get_program_text_colors()
 
         css = f"""
         window,
@@ -1748,10 +1748,11 @@ class XFCEMenuWindow(Gtk.Window):
             color: {program_message_color};
         }}
 
+        /* Native GTK entries must keep their own matching foreground,
+         * background, caret and selection palette, not the list's color. */
         entry#xfcemenu-search-entry, entry#xfcemenu-search-entry:focus {{
             min-height: 0px;
-            padding: 1px 4px;
-            color: {search_text_color};
+            padding: 0 4px;
         }}
         """.encode("utf-8")
 
@@ -2409,13 +2410,16 @@ class XFCEMenuWindow(Gtk.Window):
 
         x, y, w, h = area
 
-        self.search_entry = Gtk.Entry()
-        self.search_entry.set_has_frame(False)
-        self.search_entry.set_name("xfcemenu-search-entry")
         search = self.theme.search_bar
+        use_skin_style = search.widget.strip().lower() in ("custom", "cairo")
+        self.search_entry = Gtk.Entry()
+        # GtkSearchBar in GnoMenu is a regular entry. Keep its native frame
+        # and palette together; only custom/Cairo modes draw their own skin.
+        self.search_entry.set_has_frame(not use_skin_style)
+        self.search_entry.set_name("xfcemenu-search-entry")
         hint = {"pt": "Procurar", "en": "Search"}.get(detect_language(), "Buscar")
         self.search_entry.set_placeholder_text(search.initial_text or hint)
-        if search.widget.strip().lower() in ("custom", "cairo"):
+        if use_skin_style:
             provider = Gtk.CssProvider()
             provider.load_from_data(self.search_css(search))
             self.search_entry.get_style_context().add_provider(
