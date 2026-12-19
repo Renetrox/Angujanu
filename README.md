@@ -12,6 +12,8 @@ Angujanú is the public name, installer name and visual identity of the project.
 The internal application is still called **XFCEMenu**, and its executable, configuration paths and theme structure currently remain unchanged for compatibility.
 
 XFCEMenu is a working Python 3 / GTK3 / Cairo prototype for XFCE and MX Linux. It can load several legacy-style GnoMenu themes, render the menu window with transparency, show application categories, launch programs, and use a local user installer with a dialog-based configuration menu.
+<img width="736" height="648" alt="image" src="https://github.com/user-attachments/assets/32f811de-8627-4dc9-938e-bf5a4866529e" />
+
 
 ## Why Angujanú?
 
