@@ -11,7 +11,7 @@ Angujanú is the public name, installer name and visual identity of the project.
 
 The internal application is still called **XFCEMenu**, and its executable, configuration paths and theme structure currently remain unchanged for compatibility.
 
-XFCEMenu is a working Python 3 / GTK3 / Cairo prototype for XFCE and MX Linux. It can load several legacy-style GnoMenu themes, render the menu window with transparency, show application categories, launch programs, and use a local user installer with a dialog-based configuration menu.
+XFCEMenu is a working Python 3 / GTK3 / Cairo prototype for XFCE and MX Linux. It can load several legacy-style GnoMenu themes, render the menu window with transparency, show application categories, launch programs, and use a local user installer with a native GTK3 settings window and an optional dialog-based configuration menu.
 
 ## Why Angujanú?
 
@@ -79,7 +79,7 @@ Currently working:
 * Can receive the real launcher geometry from the native **Kesu** XFCE panel plugin and open next to the actual button position instead of assuming the left edge of the panel.
 * Supports toggle behavior: clicking the launcher opens the menu, clicking again closes it.
 * Uses a user configuration file at `~/.config/xfcemenu/config.ini`.
-* Includes a dialog-based configuration tool.
+* Includes a native GTK3 settings window and retains a dialog-based configuration tool.
 * Allows changing menu, button, sound and icon themes from the configuration tool.
 * Installs locally under `~/.local/share/xfcemenu`.
 * Creates launcher commands under `~/.local/bin`.
@@ -106,7 +106,7 @@ Tested with themes such as:
 * Complete icon theme parity for every legacy theme.
 * Favorites.
 * Recent applications.
-* Full graphical theme manager.
+* Complete graphical theme editing/export and legacy preferences parity.
 * Theme export manager.
 * Complete GnoMenu XML compatibility.
 * In the companion Kesu panel plugin, original GnoMenu `Top="1"` button themes still need the separate transparent top/overlay window used by the old two-window orb implementation.
@@ -128,6 +128,7 @@ XFCEMenu/
 ├── xfcemenu.py
 ├── xfcemenu_anchor.py
 ├── xfcemenu-config.sh
+├── xfcemenu-config-gtk.py
 ├── xfceMenu.sh
 ├── legacy_loader.py
 ├── legacy_compat.py
@@ -214,6 +215,7 @@ Creates launcher commands:
 ```text
 ~/.local/bin/xfcemenu
 ~/.local/bin/xfcemenu-config
+~/.local/bin/xfcemenu-config-gui
 ~/.local/bin/xfcemenu-config-terminal
 ```
 
@@ -297,38 +299,35 @@ icon_themes_dir = /home/user/.local/share/xfcemenu/themes/Icon
 
 ## Configuration menu
 
-XFCEMenu includes a terminal/dialog-based configuration menu.
-
-It can currently:
-
-* Change menu theme.
-* Change button theme.
-* Change sound theme.
-* Change icon theme.
-* Enable or disable sounds.
-* View the current `config.ini`.
-* Edit `config.ini` manually.
-* Restore the default configuration.
-* Show detected installation paths.
-* Launch XFCEMenu for testing.
-
-Run it with:
+Open **Angujanú Settings** from the desktop application menu, or run:
 
 ```bash
-xfcemenu-config
+xfcemenu-config-gui
 ```
 
-From a desktop menu entry, the installer uses:
+From the source checkout, without reinstalling:
 
 ```bash
-xfcemenu-config-terminal
+python3 -B xfcemenu-config-gtk.py
 ```
 
-This wrapper opens a terminal first, because `dialog` needs a terminal environment.
+The GTK3 window groups the four independent legacy theme types with available previews and author metadata. It also exposes icon source, icon size, sound, avatar and focus behavior. Install trusted legacy TAR theme packages directly from the Themes tab. Removing an inactive theme moves it to `themes/.removed/` for recovery (bundled themes cannot be removed from a Git checkout).
+
+Apply writes only selected configuration values to the existing INI; unknown settings are retained. The INI is serialized by Python's config parser, so comments may be reformatted/removed; a byte-for-byte backup is written to `config.ini.gui-backup`. Undo restores the last change in the current session unless another process has edited the file. Test Menu opens the saved selection. Restart the XFCE panel explicitly from the Configuration tab if Kesú needs to reload its button theme.
+
+The older `xfcemenu-config` and `xfcemenu-config-terminal` commands remain available and use the same INI. The terminal configurator requires `dialog`; the graphical one uses the existing GTK3 dependencies. The UI is available in Spanish and English.
+
+Headless backend tests:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
 
 ## Importing a legacy theme
 
-Place a GnoMenu theme package in the project directory and run:
+The GTK3 settings window is the recommended importer: select the appropriate theme type and use **Install**. It rejects unsafe archive paths, links, duplicate packages and wrong theme types. Only import themes you trust.
+
+The original experimental CLI importer is retained for historical reference, but is not recommended for untrusted archives. Its old usage was:
 
 ```bash
 python3 importer.py "160104-Windows 7 Box.tar"
