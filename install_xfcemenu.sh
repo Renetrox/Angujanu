@@ -15,6 +15,7 @@ DESKTOP_DIR="$HOME/.local/share/applications"
 BIN_FILE="$BIN_DIR/xfcemenu"
 CONFIG_BIN_FILE="$BIN_DIR/xfcemenu-config"
 CONFIG_TERMINAL_BIN_FILE="$BIN_DIR/xfcemenu-config-terminal"
+CONFIG_GUI_BIN_FILE="$BIN_DIR/xfcemenu-config-gui"
 
 DESKTOP_FILE="$DESKTOP_DIR/xfcemenu.desktop"
 CONFIG_DESKTOP_FILE="$DESKTOP_DIR/xfcemenu-config.desktop"
@@ -53,6 +54,11 @@ fi
 if [ ! -f "$SRC_DIR/command_mapper.py" ]; then
 	echo "ERROR: No se encontró command_mapper.py en:"
 	echo "$SRC_DIR"
+	exit 1
+fi
+
+if [ ! -f "$SRC_DIR/xfcemenu-config-gtk.py" ]; then
+	echo "ERROR: No se encontró xfcemenu-config-gtk.py en $SRC_DIR"
 	exit 1
 fi
 
@@ -479,6 +485,17 @@ chmod +x "$CONFIG_BIN_FILE"
 echo "  Configurador creado:"
 echo "  $CONFIG_BIN_FILE"
 
+cat > "$CONFIG_GUI_BIN_FILE" <<EOF
+#!/usr/bin/env bash
+APP_DIR="$INSTALL_DIR"
+cd "\$APP_DIR" || exit 1
+exec python3 -B "\$APP_DIR/xfcemenu-config-gtk.py" "\$@"
+EOF
+chmod +x "$CONFIG_GUI_BIN_FILE"
+echo "  Configurador gráfico creado:"
+echo "  $CONFIG_GUI_BIN_FILE"
+echo ""
+
 cat > "$CONFIG_TERMINAL_BIN_FILE" <<EOF
 #!/usr/bin/env bash
 
@@ -565,9 +582,10 @@ echo "  $DESKTOP_FILE"
 
 cat > "$CONFIG_DESKTOP_FILE" <<EOF
 [Desktop Entry]
-Name=XFCEMenu Settings
-Comment=Configurar temas y opciones de XFCEMenu
-Exec=$CONFIG_TERMINAL_BIN_FILE
+Name=Angujanú Settings
+Name[es]=Configuración de Angujanú
+Comment=Configurar temas y opciones de Angujanú
+Exec=$CONFIG_GUI_BIN_FILE
 Icon=$CONFIG_ICON_FILE
 Terminal=false
 Type=Application
@@ -594,7 +612,11 @@ echo "Puedes ejecutar el menú con:"
 echo ""
 echo "  xfcemenu"
 echo ""
-echo "Puedes abrir el configurador con:"
+echo "Puedes abrir el configurador gráfico con:"
+echo ""
+echo "  xfcemenu-config-gui"
+echo ""
+echo "O el configurador de terminal con:"
 echo ""
 echo "  xfcemenu-config"
 echo ""
