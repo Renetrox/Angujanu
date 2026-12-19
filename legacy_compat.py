@@ -224,13 +224,6 @@ def _enrich_tabs(theme, theme_node):
         )
 
 
-def _enrich_labels(theme, theme_node):
-    nodes = _direct_children(theme_node, "Label")
-    labels = list(getattr(theme, "labels", []) or [])
-    for label, node in zip(labels, nodes):
-        label.text_alignment = _int_attr(node, "TextAlignment", 0)
-
-
 def enrich_theme(theme):
     """Add original GnoMenu fields to an already parsed Angujanu theme."""
     xml_path = getattr(theme, "xml_path", "") or ""
@@ -258,7 +251,6 @@ def enrich_theme(theme):
     _enrich_images(theme, theme_node)
     _enrich_buttons(theme, theme_node)
     _enrich_tabs(theme, theme_node)
-    _enrich_labels(theme, theme_node)
 
     print(
         "XFCEMenu: compat legacy enriquecida "

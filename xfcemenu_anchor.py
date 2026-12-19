@@ -81,7 +81,7 @@ class AnchoredXFCEMenuWindow(core.XFCEMenuWindow):
         filename = str(filename or "").strip()
 
         if not filename:
-            return max(1, int(fallback))
+            return max(0, int(fallback))
 
         candidates = []
 
@@ -104,7 +104,7 @@ class AnchoredXFCEMenuWindow(core.XFCEMenuWindow):
             except Exception:
                 pass
 
-        return max(1, int(fallback))
+        return max(0, int(fallback))
 
     def _reflect_outer_y(self, theme_height, obj, height):
         if obj is None or not hasattr(obj, "y"):
@@ -147,8 +147,10 @@ class AnchoredXFCEMenuWindow(core.XFCEMenuWindow):
             self._reflect_outer_y(theme_height, button, image_h)
 
         for tab in getattr(theme, "tabs", []) or []:
-            image_name = getattr(tab, "image", "") or getattr(tab, "image_sel", "")
-            image_h = self._theme_image_height(theme, image_name, 96)
+            image_h = max(
+                self._theme_image_height(theme, tab.image, 0),
+                self._theme_image_height(theme, tab.image_sel, 0),
+            ) or 96
             self._reflect_outer_y(theme_height, tab, image_h)
 
         # Labels use Y as an anchor point in the old engine.

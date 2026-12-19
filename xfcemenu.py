@@ -1979,7 +1979,7 @@ class XFCEMenuWindow(Gtk.Window):
                 pixbuf = self.load_pixbuf(candidate)
 
                 if pixbuf:
-                    return self.scale_pixbuf_contain(pixbuf, size, size)
+                    return pixbuf if size == 0 else self.scale_pixbuf_contain(pixbuf, size, size)
 
             return None
 
@@ -2006,7 +2006,7 @@ class XFCEMenuWindow(Gtk.Window):
                 try:
                     return icon_theme.load_icon(
                         name,
-                        size,
+                        size or 32,
                         Gtk.IconLookupFlags.FORCE_SIZE
                     )
                 except Exception:
@@ -2194,7 +2194,7 @@ class XFCEMenuWindow(Gtk.Window):
     def get_search_area(self):
         area = getattr(self.theme, "search_bar", None)
 
-        if not area:
+        if not area or area.widget.strip().lower() == "none":
             return None
 
         x = int(getattr(area, "x", 0))
@@ -2322,6 +2322,37 @@ class XFCEMenuWindow(Gtk.Window):
 
         self.show_categories()
 
+    def search_css(self, search):
+        def color(field, default):
+            rgba = Gdk.RGBA()
+            return rgba.to_string() if rgba.parse(getattr(search, field, "")) else default
+
+        background = "none"
+        if search.widget.strip().lower() == "custom" and search.background:
+            root = os.path.realpath(self.theme.theme_dir)
+            path = os.path.realpath(os.path.join(root, search.background))
+            if os.path.commonpath([root, path]) == root and os.path.isfile(path):
+                background = f'url("{GLib.filename_to_uri(path, None)}")'
+
+        left = min(max(0, search.inset_x), search.width // 2)
+        # InsetY is the original text baseline, not vertical padding.
+        top = min(max(0, search.inset_y - 16), search.height // 3)
+        style = search.style.lower() if search.style.lower() in ("italic", "oblique") else "normal"
+        border = 0 if background != "none" else 1
+        return f"""
+        #xfcemenu-search-entry {{
+            background-color: {color("back_color", "white")};
+            background-image: {background};
+            background-size: 100% 100%;
+            color: {color("text_color", "black")};
+            border: {border}px solid {color("border_color", "black")};
+            border-radius: {max(0, getattr(search, "round_angle", 0))}px;
+            padding: {top}px 0 0 {left}px;
+            font-style: {style};
+            box-shadow: none;
+        }}
+        """.encode()
+
     def draw_search_widget(self):
         # Algunos temas declaran un área de búsqueda con tamaño cero y además
         # Capabilities HasSearch="0". En ambos casos no se crea el Gtk.Entry.
@@ -2337,7 +2368,14 @@ class XFCEMenuWindow(Gtk.Window):
 
         self.search_entry = Gtk.Entry()
         self.search_entry.set_name("xfcemenu-search-entry")
-        self.search_entry.set_placeholder_text("Procurar" if detect_language() == "pt" else ("Search" if detect_language() == "en" else "Buscar"))
+        search = self.theme.search_bar
+        hint = {"pt": "Procurar", "en": "Search"}.get(detect_language(), "Buscar")
+        self.search_entry.set_placeholder_text(search.initial_text or hint)
+        if search.widget.strip().lower() in ("custom", "cairo"):
+            provider = Gtk.CssProvider()
+            provider.load_from_data(self.search_css(search))
+            self.search_entry.get_style_context().add_provider(
+                provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
         self.search_entry.set_has_frame(False)
         self.search_entry.set_size_request(w, h)
         self.search_entry.connect("changed", self.on_search_changed)
@@ -3250,18 +3288,18 @@ class XFCEMenuWindow(Gtk.Window):
         if not selected_pixbuf:
             selected_pixbuf = normal_pixbuf
 
-        width = 96
-        height = 96
+        backgrounds = [pb for pb in (normal_pixbuf, selected_pixbuf) if pb]
+        width = max((pb.get_width() for pb in backgrounds), default=96)
+        height = max((pb.get_height() for pb in backgrounds), default=96)
         bg_widget = None
-
-        if normal_pixbuf:
-            bg_widget = Gtk.Image.new_from_pixbuf(normal_pixbuf)
+        if backgrounds:
+            bg_widget = Gtk.Image()
+            if normal_pixbuf:
+                bg_widget.set_from_pixbuf(normal_pixbuf)
             container.put(bg_widget, 0, 0)
-            width = max(width, normal_pixbuf.get_width())
-            height = max(height, normal_pixbuf.get_height())
 
         icon_name = self.get_tab_attr(tab, "tab_icon", "tabIcon", "TabIcon", "icon", "Icon", default="")
-        icon_size = int(self.get_tab_attr(tab, "tab_icon_size", "tabIconSize", "TabIconSize", default=32) or 32)
+        icon_size = int(self.get_tab_attr(tab, "tab_icon_size", "tabIconSize", "TabIconSize", default=32))
         icon_x = int(self.get_tab_attr(tab, "tab_icon_x", "tabIconX", "TabIconX", default=0) or 0)
         icon_y = int(self.get_tab_attr(tab, "tab_icon_y", "tabIconY", "TabIconY", default=0) or 0)
 
@@ -3349,6 +3387,8 @@ class XFCEMenuWindow(Gtk.Window):
 
         if pixbuf:
             bg_widget.set_from_pixbuf(pixbuf)
+        else:
+            bg_widget.clear()
 
     def clear_active_tab(self):
         if self.active_tab_event:
@@ -4012,7 +4052,19 @@ class XFCEMenuWindow(Gtk.Window):
 
             self.safe_set_markup_or_text(label, label_def.markup, text)
 
+            def position_label(widget, definition=label_def):
+                width, height = widget.get_layout().get_pixel_size()
+                alignment = {1: 0.5, 2: 1}.get(definition.text_alignment, 0)
+                x = definition.x - int(width * alignment)
+                y = definition.y
+                if hasattr(definition, "_angujanu_original_y"):
+                    y -= height
+                self.fixed.move(widget, x, y)
+
             self.fixed.put(label, label_def.x, label_def.y)
+            position_label(label)
+            label.connect("style-updated", position_label)
+            label.connect("notify::label", lambda w, prop, move=position_label: move(w))
 
     def run_label_command(self, command):
         try:

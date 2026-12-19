@@ -55,6 +55,7 @@ class LegacyLabel:
     x: int = 0
     y: int = 0
     command: str = ""
+    text_alignment: int = 0
 
 
 @dataclass
@@ -306,12 +307,12 @@ def load_menu_theme(theme_dir: str) -> LegacyMenuTheme:
             y=_int_attr(search_settings, "Y", 0),
             width=_int_attr(search_settings, "Width", 0),
             height=_int_attr(search_settings, "Height", 0),
-            widget=_str_attr(search_settings, "Widget", "None"),
+            widget=_str_attr(search_settings, "Widget", "gtk"),
             widget_name=_str_attr(search_settings, "WidgetName", ""),
             initial_text=_str_attr(search_settings, "InitialText", ""),
             inset_x=_int_attr(search_settings, "InsetX", 0),
             inset_y=_int_attr(search_settings, "InsetY", 0),
-            style=_str_attr(search_settings, "style", ""),
+            style=_str_attr(search_settings, "style", _str_attr(search_settings, "Style", "")),
             background=_str_attr(search_settings, "Background", ""),
         )
 
@@ -375,6 +376,7 @@ def load_menu_theme(theme_dir: str) -> LegacyMenuTheme:
             markup=_str_attr(label_node, "Markup", ""),
             x=_int_attr(label_node, "LabelX", 0),
             y=_int_attr(label_node, "LabelY", 0),
+            text_alignment=_int_attr(label_node, "TextAlignment", 0),
             command=_str_attr(label_node, "Command", ""),
         )
 
