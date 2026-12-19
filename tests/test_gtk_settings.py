@@ -82,6 +82,15 @@ class SettingsTests(unittest.TestCase):
             settings.install_archive(self.archive(extra=entry), themes, "menu")
         self.assertFalse((self.root / "outside").exists())
 
+    def test_button_reload_only_for_button_theme_changes(self):
+        unchanged = b"[theme]\nbutton_theme = Win2-7\nmenu_theme = Gray\n"
+        menu_only = b"[theme]\nbutton_theme = Win2-7\nmenu_theme = Vista\n"
+        button = b"[theme]\nbutton_theme = GnoMenu\nmenu_theme = Vista\n"
+        self.assertFalse(settings.button_theme_changed((unchanged, menu_only)))
+        self.assertFalse(settings.button_theme_changed((None, unchanged)))
+        self.assertTrue(settings.button_theme_changed((unchanged, button)))
+        self.assertTrue(settings.button_theme_changed((button, unchanged)))
+
     def test_reject_links(self):
         entry = tarfile.TarInfo("demo/link")
         entry.type = tarfile.SYMTYPE
