@@ -1748,7 +1748,7 @@ class XFCEMenuWindow(Gtk.Window):
             color: {program_message_color};
         }}
 
-        #xfcemenu-search-entry {{
+        entry#xfcemenu-search-entry, entry#xfcemenu-search-entry:focus {{
             min-height: 0px;
             padding: 1px 4px;
             color: {search_text_color};
@@ -2327,29 +2327,72 @@ class XFCEMenuWindow(Gtk.Window):
             rgba = Gdk.RGBA()
             return rgba.to_string() if rgba.parse(getattr(search, field, "")) else default
 
+        def rgb(value):
+            rgba = Gdk.RGBA()
+            rgba.parse(value)
+            return (rgba.red, rgba.green, rgba.blue), rgba.alpha
+
+        def luminance(channels):
+            def linear(c):
+                return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+            return sum(w * linear(c) for w, c in zip((0.2126, 0.7152, 0.0722), channels))
+
+        back = color("back_color", "white")
+        text = color("text_color", "black")
+        base, _ = rgb(back)
+        foreground, opacity = rgb(text)
+        left = min(max(0, search.inset_x), search.width // 2)
+        surface = base
         background = "none"
         if search.widget.strip().lower() == "custom" and search.background:
             root = os.path.realpath(self.theme.theme_dir)
             path = os.path.realpath(os.path.join(root, search.background))
             if os.path.commonpath([root, path]) == root and os.path.isfile(path):
-                background = f'url("{GLib.filename_to_uri(path, None)}")'
+                try:
+                    # Sample the writing area, excluding borders and the leading icon.
+                    image = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 16, 5, False)
+                    pixels = image.get_pixels()
+                    n = image.get_n_channels()
+                    start = max(1, 16 * left // max(1, search.width))
+                    samples = []
+                    for x in range(start, 15):
+                        i = 2 * image.get_rowstride() + x * n
+                        alpha = pixels[i + 3] / 255 if n == 4 else 1
+                        samples.append(tuple(alpha * pixels[i + j] / 255 + (1 - alpha) * base[j]
+                                             for j in range(3)))
+                    surface = sorted(samples, key=luminance)[len(samples) // 2]
+                    background = f'url("{GLib.filename_to_uri(path, None)}")'
+                except GLib.Error:
+                    pass
 
-        left = min(max(0, search.inset_x), search.width // 2)
-        # InsetY is the original text baseline, not vertical padding.
-        top = min(max(0, search.inset_y - 16), search.height // 3)
+        bg = luminance(surface)
+        fg = luminance([opacity * c + (1 - opacity) * b for c, b in zip(foreground, surface)])
+        if (max(bg, fg) + 0.05) / (min(bg, fg) + 0.05) < 4.5:
+            text = "black" if bg >= 0.179 else "white"
+        # GTK centers the text vertically. InsetY represents a baseline.
         style = search.style.lower() if search.style.lower() in ("italic", "oblique") else "normal"
         border = 0 if background != "none" else 1
         return f"""
-        #xfcemenu-search-entry {{
-            background-color: {color("back_color", "white")};
+        entry#xfcemenu-search-entry, entry#xfcemenu-search-entry:focus {{
+            background-color: {back};
             background-image: {background};
             background-size: 100% 100%;
-            color: {color("text_color", "black")};
+            color: {text};
+            caret-color: {text};
+            text-shadow: none;
             border: {border}px solid {color("border_color", "black")};
             border-radius: {max(0, getattr(search, "round_angle", 0))}px;
-            padding: {top}px 0 0 {left}px;
+            min-height: 0;
+            margin: 0;
+            padding: 0 0 0 {left}px;
             font-style: {style};
             box-shadow: none;
+        }}
+        entry#xfcemenu-search-entry selection,
+        entry#xfcemenu-search-entry:focus selection {{
+            background-color: {text};
+            color: rgb({round(surface[0]*255)}, {round(surface[1]*255)}, {round(surface[2]*255)});
+            text-shadow: none;
         }}
         """.encode()
 
@@ -2367,6 +2410,7 @@ class XFCEMenuWindow(Gtk.Window):
         x, y, w, h = area
 
         self.search_entry = Gtk.Entry()
+        self.search_entry.set_has_frame(False)
         self.search_entry.set_name("xfcemenu-search-entry")
         search = self.theme.search_bar
         hint = {"pt": "Procurar", "en": "Search"}.get(detect_language(), "Buscar")
@@ -2376,7 +2420,6 @@ class XFCEMenuWindow(Gtk.Window):
             provider.load_from_data(self.search_css(search))
             self.search_entry.get_style_context().add_provider(
                 provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
-        self.search_entry.set_has_frame(False)
         self.search_entry.set_size_request(w, h)
         self.search_entry.connect("changed", self.on_search_changed)
         self.search_entry.connect("key-press-event", self.on_search_key_press)
