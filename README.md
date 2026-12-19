@@ -332,7 +332,7 @@ After installing Angujanú, open **Angujanú Settings** from the application men
 xfcemenu-config-gui
 ```
 
-Apply changes only the selected settings in the existing INI; unknown settings are retained. The GUI writes a byte-for-byte backup to `config.ini.gui-backup` before modifying an existing file. Undo restores the last change in the current session unless another process has edited the file. Restart the XFCE panel explicitly from the Configuration tab if Kesú needs to reload the button theme.
+Apply changes only the selected settings in the existing INI; unknown settings are retained. The GUI writes a byte-for-byte backup to `config.ini.gui-backup` before modifying an existing file. Undo restores the last change in the current session unless another process has edited the file. When the button theme changes (including Undo), the graphical configurator offers to restart the XFCE panel so Kesú can reload it. The restart is optional; you can also trigger it later from the Configuration tab. Changes to other theme types do not trigger a panel restart.
 
 ### Terminal settings (dialog)
 
