@@ -1809,6 +1809,14 @@ class XFCEMenuWindow(Gtk.Window):
         if not filename:
             return None
 
+        # A submenu overlay contains transparent positioning relative to
+        # the menu's own button artwork. Borrowing another skin's overlay
+        # can introduce a misplaced arrow when the original file is absent.
+        # Keep ordinary icon fallbacks unchanged.
+        if os.path.basename(filename).casefold() == "m_submenu_icon.png":
+            if not os.path.isfile(self.theme_path(filename)):
+                return None
+
         candidates = []
 
         if os.path.isabs(filename):
