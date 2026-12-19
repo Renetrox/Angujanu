@@ -2413,17 +2413,33 @@ class XFCEMenuWindow(Gtk.Window):
         search = self.theme.search_bar
         use_skin_style = search.widget.strip().lower() in ("custom", "cairo")
         self.search_entry = Gtk.Entry()
-        # GtkSearchBar in GnoMenu is a regular entry. Keep its native frame
-        # and palette together; only custom/Cairo modes draw their own skin.
+        # GtkSearchBar in GnoMenu is a regular entry. Keep its native frame;
+        # only custom/Cairo modes draw their own skin.
         self.search_entry.set_has_frame(not use_skin_style)
         self.search_entry.set_name("xfcemenu-search-entry")
         hint = {"pt": "Procurar", "en": "Search"}.get(detect_language(), "Buscar")
         self.search_entry.set_placeholder_text(search.initial_text or hint)
+        provider = Gtk.CssProvider()
         if use_skin_style:
-            provider = Gtk.CssProvider()
             provider.load_from_data(self.search_css(search))
-            self.search_entry.get_style_context().add_provider(
-                provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+            priority = Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1
+        else:
+            # Some desktop GTK themes leave a native entry without a
+            # readable background/text pair (e.g. Gray uses Widget="gtk").
+            # Apply the locally verified black-on-white palette only to
+            # this native entry, including the focused state.
+            self.search_entry.set_visibility(True)
+            provider.load_from_data(b"""
+                entry, entry:focus {
+                    color: black;
+                    background-color: white;
+                    background-image: none;
+                    padding: 0 4px;
+                    min-height: 0;
+                }
+            """)
+            priority = 1000
+        self.search_entry.get_style_context().add_provider(provider, priority)
         self.search_entry.set_size_request(w, h)
         self.search_entry.connect("changed", self.on_search_changed)
         self.search_entry.connect("key-press-event", self.on_search_key_press)
