@@ -69,6 +69,14 @@ def apply_values(path, before, selected):
     return (old, new)
 
 
+def button_theme_changed(receipt):
+    """Kesú reads its button theme once when the XFCE panel loads the plugin."""
+    old, new = receipt
+    def get(data):
+        return parse_config(data).get("theme", "button_theme", fallback="Win2-7")
+    return get(old) != get(new)
+
+
 def undo_apply(path, receipt):
     old, new = receipt
     if read_bytes(path) != new:
@@ -188,7 +196,7 @@ def theme_license(path):
 def main():
     import gi
     gi.require_version("Gtk", "3.0")
-    from gi.repository import Gtk, GdkPixbuf, Gio
+    from gi.repository import Gtk, GdkPixbuf, Gio, GLib
     from xfcemenu import DEFAULT_CONFIG, list_theme_packages, resolve_theme_choice
 
     if not Gtk.init_check()[0]:
@@ -501,12 +509,49 @@ def main():
     small_button(config_page, "Recargar desde disco", "Reload from disk", reload_config)
     small_button(config_page, "Seleccionar valores predeterminados", "Select defaults", restore_defaults)
 
-    def restart_panel(_):
+    panel_restart_process = None
+
+    def restart_panel(_=None):
+        nonlocal panel_restart_process
         try:
-            subprocess.Popen(["xfce4-panel", "-r"])
+            if panel_restart_process is not None and panel_restart_process.poll() is None:
+                return
+            panel_restart_process = subprocess.Popen(["xfce4-panel", "-r"])
+            process = panel_restart_process
             status.set_text(tr("Se solicitó reiniciar el panel XFCE.", "XFCE panel restart requested."))
+
+            def check_restart():
+                rc = process.poll()
+                if rc is None:
+                    return True
+                if rc != 0:
+                    status.set_text(tr("El comando de reinicio del panel falló. Puedes reintentar desde Configuración.",
+                                       "Panel restart command failed. You can retry from Configuration."))
+                return False
+
+            GLib.timeout_add(250, check_restart)
         except OSError as exc:
             report_error(exc)
+
+    def offer_panel_restart():
+        dialog = Gtk.MessageDialog(transient_for=window, modal=True,
+                                   message_type=Gtk.MessageType.QUESTION,
+                                   buttons=Gtk.ButtonsType.YES_NO,
+                                   text=tr("¿Reiniciar el panel XFCE para actualizar Kesú?",
+                                           "Restart the XFCE panel to update Kesú?"))
+        dialog.format_secondary_text(tr(
+            "El tema del botón está guardado. Kesú lo carga al iniciar el panel. "
+            "El panel desaparecerá brevemente durante el reinicio.",
+            "The button theme is saved. Kesú loads it when the panel starts. "
+            "The panel will briefly disappear during restart."))
+        dialog.set_default_response(Gtk.ResponseType.NO)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.YES:
+            restart_panel()
+        else:
+            status.set_text(tr("Guardado. Puedes recargar Kesú más tarde desde Configuración.",
+                               "Saved. You can reload Kesú later from Configuration."))
 
     small_button(config_page, "Reiniciar el panel XFCE (Kesú)", "Restart XFCE panel (Kesú)", restart_panel)
 
@@ -543,8 +588,9 @@ def main():
                 config = parse_config(before)
                 load_widgets(config)
                 undo_button.set_sensitive(True)
-                status.set_text(tr("Guardado. Para cambiar el botón Kesú, reinicia el panel desde Configuración.",
-                                   "Saved. To reload the Kesú button, restart the panel from Configuration."))
+                status.set_text(tr("Configuración guardada.", "Settings saved."))
+                if button_theme_changed(result):
+                    offer_panel_restart()
         except Exception as exc:
             report_error(exc)
 
@@ -552,6 +598,7 @@ def main():
         nonlocal before, config, receipt
         try:
             if receipt:
+                reload_button = button_theme_changed(receipt)
                 undo_apply(CONFIG, receipt)
                 before = read_bytes(CONFIG)
                 config = parse_config(before)
@@ -559,6 +606,8 @@ def main():
                 load_widgets(config)
                 undo_button.set_sensitive(False)
                 status.set_text(tr("Configuración anterior restaurada.", "Previous settings restored."))
+                if reload_button:
+                    offer_panel_restart()
         except Exception as exc:
             report_error(exc)
 
