@@ -16,7 +16,7 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
 import cairo
 
 from legacy_loader import load_menu_theme
-from legacy_tab_style import tab_caption_style, tab_text_geometry
+from legacy_tab_style import icon_only_markup, tab_caption_style, tab_text_geometry
 from command_mapper import run_command
 
 
@@ -3396,7 +3396,8 @@ class XFCEMenuWindow(Gtk.Window):
             tab_x_abs + text_x, tab_y_abs + text_y, text_width, 24
         )
         caption, normal_markup, selected_markup = tab_caption_style(
-            markup, name, bool(invert), fallback_color
+            markup, name, bool(invert), fallback_color,
+            has_visual=bool(icon_pixbuf or normal_pixbuf or selected_pixbuf)
         )
 
         event.tab_label = None
@@ -3412,7 +3413,8 @@ class XFCEMenuWindow(Gtk.Window):
             event.tab_label = label
             event.tab_normal_markup = normal_markup
             event.tab_selected_markup = selected_markup
-            event.set_tooltip_text(caption)
+        if caption or name:
+            event.set_tooltip_text(caption or name)
 
         event.add(container)
         event.set_size_request(width, height)
@@ -3901,8 +3903,8 @@ class XFCEMenuWindow(Gtk.Window):
         label_text = self.extract_label_text(button)
         has_label = bool(label_text)
 
-        width = 120
-        height = 26
+        width = 120 if has_label else 1
+        height = 26 if has_label else 1
 
         bg_widget = None
         icon_widget = None
@@ -3931,9 +3933,9 @@ class XFCEMenuWindow(Gtk.Window):
         if bg_pixbuf:
             bg_widget = Gtk.Image.new_from_pixbuf(bg_pixbuf)
 
-            # Si el botón tiene texto, la imagen del botón funciona como fondo hover.
-            # Si no tiene texto, se muestra siempre, como los botones Power/Aux.
-            if has_label:
+            # With an actual icon, Image is its hover overlay. Preserve the
+            # older image-only fallback when there is no separate icon.
+            if has_label or icon_pixbuf:
                 bg_widget.set_no_show_all(True)
                 bg_widget.hide()
 
@@ -3984,6 +3986,9 @@ class XFCEMenuWindow(Gtk.Window):
 
             label.set_size_request(text_w, text_h)
             container.put(label, text_x, text_y)
+
+        if not has_label and button.name:
+            event.set_tooltip_text(tr_legacy_button_label(button.command, button.name) or button.name)
 
         event.add(container)
         event.set_size_request(width, height)
@@ -4046,6 +4051,15 @@ class XFCEMenuWindow(Gtk.Window):
 
         name_lower = button.name.strip().lower()
         command_lower = button.command.strip().lower() if button.command else ""
+
+        # A visual control with no visible Markup is intentionally icon-only.
+        # Name is the action/tooltip, not a replacement caption.
+        has_visual = bool(
+            getattr(button, "button_icon", "") or getattr(button, "button_icon_sel", "")
+            or getattr(button, "image_back", "") or getattr(button, "image", "")
+        )
+        if icon_only_markup(button.markup, has_visual):
+            return ""
 
         markup_plain = ""
 
