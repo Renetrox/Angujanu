@@ -363,6 +363,9 @@ class AnchoredXFCEMenuWindow(core.XFCEMenuWindow):
             label.set_size_request(text_w, text_h)
             container.put(label, text_x, text_y)
 
+        if not has_label and button.name:
+            event.set_tooltip_text(core.tr_legacy_button_label(button.command, button.name) or button.name)
+
         event.add(container)
         event.set_size_request(width, height)
 
