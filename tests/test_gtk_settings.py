@@ -21,6 +21,12 @@ class SettingsTests(unittest.TestCase):
         self.original = b"[theme]\nmenu_theme = Gray\n[kesu-button]\nlabel_offset_x = 10\n[custom]\ncommand = test %i\n"
         self.config.write_bytes(self.original)
 
+    def test_menu_preview_uses_the_installed_renderer_entrypoint(self):
+        self.assertEqual(settings.menu_preview_entrypoint(self.root), self.root / "xfcemenu.py")
+        anchor = self.root / "xfcemenu_anchor.py"
+        anchor.touch()
+        self.assertEqual(settings.menu_preview_entrypoint(self.root), anchor)
+
     def test_apply_only_selected_and_undo(self):
         receipt = settings.apply_values(self.config, self.original, {("theme", "menu_theme"): "Vista"})
         data = settings.parse_config(self.config.read_bytes())
