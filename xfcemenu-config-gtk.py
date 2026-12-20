@@ -19,6 +19,12 @@ KINDS = ("menu", "button", "icon", "sound")
 KIND_DIR = dict(zip(KINDS, ("Menu", "Button", "Icon", "Sound")))
 
 
+def menu_preview_entrypoint(base):
+    """Use the same renderer as the installed XFCE/Kesú launcher."""
+    anchor = base / "xfcemenu_anchor.py"
+    return anchor if anchor.is_file() else base / "xfcemenu.py"
+
+
 def parse_config(data):
     config = configparser.ConfigParser(interpolation=None)
     if data is not None:
@@ -564,7 +570,7 @@ def main():
 
     def test_menu(_):
         try:
-            subprocess.Popen([sys.executable, "-B", str(BASE / "xfcemenu.py")], cwd=BASE)
+            subprocess.Popen([sys.executable, "-B", str(menu_preview_entrypoint(BASE))], cwd=BASE)
         except OSError as exc:
             report_error(exc)
 
