@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 try:
-    from legacy_tab_style import tab_caption_style, tab_text_geometry
+    from legacy_tab_style import icon_only_markup, tab_caption_style, tab_text_geometry
     from gi.repository import Pango
     import gi
     gi.require_version("PangoCairo", "1.0")
@@ -55,11 +55,34 @@ class LegacyTabsTests(unittest.TestCase):
             for tab in theme.tabs:
                 with self.subTest(theme=name, tab=tab.name):
                     caption, normal, selected = tab_caption_style(
-                        tab.markup, tab.name, bool(tab.invert_text_color_on_sel))
+                        tab.markup, tab.name, bool(tab.invert_text_color_on_sel),
+                        has_visual=bool(tab.tab_icon or tab.image or tab.image_sel))
                     for markup in (normal, selected):
                         ok, _, plain, _ = Pango.parse_markup(markup, -1, chr(0))
                         self.assertTrue(ok)
                         self.assertEqual(plain, caption)
+
+    def test_icon_only_markup_preserves_intentional_captions(self):
+        for markup in ("", "<><>", "<s><>", "< >< >", "<span>  </span>"):
+            self.assertTrue(icon_only_markup(markup, True))
+        self.assertFalse(icon_only_markup("", False))
+        self.assertFalse(icon_only_markup("<b>[TEXT]</b>", True))
+        self.assertFalse(icon_only_markup("<b>Applications</b>", True))
+
+    def test_gray_visual_controls_are_icon_only(self):
+        from types import SimpleNamespace
+        from legacy_loader import load_menu_theme
+        from xfcemenu import XFCEMenuWindow
+        theme = load_menu_theme(str(Path(__file__).resolve().parents[1] / "themes/Menu/Gray"))
+        self.assertEqual(len(theme.tabs), 7)
+        self.assertEqual(len(theme.buttons), 6)
+        for tab in theme.tabs:
+            self.assertEqual(tab_caption_style(tab.markup, tab.name, True, has_visual=True),
+                             ("", "", ""))
+        window = SimpleNamespace(theme=theme)
+        for button in theme.buttons:
+            self.assertEqual(XFCEMenuWindow.extract_label_text(window, button), "")
+            self.assertTrue(button.name)
 
     def test_kde_theme_captions_fit_at_96_dpi(self):
         # Test the original XML geometry and markup, not edited theme assets.
