@@ -42,12 +42,25 @@ def _invert_color(value):
     )
 
 
-def tab_caption_style(markup, name, invert=False, fallback_color="#202020"):
+def icon_only_markup(markup, has_visual):
+    """Legacy controls with visual assets and no printable caption use tooltips."""
+    if not has_visual:
+        return False
+    # Handle both empty markup and historical tag-only placeholders such as
+    # <><>, <s><>, and < ><>, without treating [TEXT] as empty.
+    text = re.sub(r"<[^>]*>", "", str(markup or ""))
+    return not html.unescape(text).strip()
+
+
+def tab_caption_style(markup, name, invert=False, fallback_color="#202020", has_visual=False):
     """Return caption, normal and selected Pango markup, always valid.
 
-    Malformed decorative markup is common in old themes; keep the readable
-    plain-name fallback rather than allowing a GTK/Pango warning or crash.
+    Tag-only decorative markup denotes an icon-only tab when a visual asset
+    exists. Keep the readable plain-name fallback for controls without a
+    visual and malformed markup with printable text.
     """
+    if icon_only_markup(markup, has_visual):
+        return "", "", ""
     name = str(name or "")
     markup = str(markup or "").replace("[TEXT]", html.escape(name))
     caption = _plain_markup(markup) if markup else None
