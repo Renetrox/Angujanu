@@ -16,6 +16,7 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
 import cairo
 
 from legacy_loader import load_menu_theme
+from legacy_tab_style import tab_caption_style, tab_text_geometry
 from command_mapper import run_command
 
 
@@ -3380,37 +3381,38 @@ class XFCEMenuWindow(Gtk.Window):
             icon = Gtk.Image.new_from_pixbuf(icon_pixbuf)
             container.put(icon, icon_x, icon_y)
 
-        label_text = self.extract_tab_label_text(tab)
+        # The legacy Tab markup contains literal captions (not only [TEXT]
+        # templates). Preserve its font and use the original GnoMenu geometry.
+        markup = self.get_tab_attr(tab, "markup", "Markup", default="")
+        name = self.get_tab_attr(tab, "name", "Name", default="")
+        text_x = int(self.get_tab_attr(tab, "text_x", "textX", "TextX", default=0) or 0)
+        text_y = int(self.get_tab_attr(tab, "text_y", "textY", "TextY", default=0) or 0)
+        alignment = int(self.get_tab_attr(tab, "text_alignment", "TextAlignment", default=0) or 0)
+        invert = int(self.get_tab_attr(tab, "invert_text_color_on_sel", "InvertTextColorOnSel", default=0) or 0)
+        text_width, xalign = tab_text_geometry(width, text_x, alignment)
+        tab_x_abs = int(self.get_tab_attr(tab, "x", "tab_x", "tabX", "TabX", default=0) or 0)
+        tab_y_abs = int(self.get_tab_attr(tab, "y", "tab_y", "tabY", "TabY", default=0) or 0)
+        fallback_color = self.readable_text_color_for_area(
+            tab_x_abs + text_x, tab_y_abs + text_y, text_width, 24
+        )
+        caption, normal_markup, selected_markup = tab_caption_style(
+            markup, name, bool(invert), fallback_color
+        )
 
-        if label_text:
+        event.tab_label = None
+        if caption:
             label = Gtk.Label()
-            label.set_use_markup(True)
-
-            markup = self.get_tab_attr(tab, "markup", "Markup", default="")
-
-            # Los tabs legacy suelen estar sobre zonas oscuras del skin.
-            # Calculamos el fondo debajo del texto y forzamos un color legible.
-            tab_x_abs = int(self.get_tab_attr(tab, "x", "tab_x", "tabX", "TabX", default=0) or 0)
-            tab_y_abs = int(self.get_tab_attr(tab, "y", "tab_y", "tabY", "TabY", default=0) or 0)
-            text_x_abs = int(self.get_tab_attr(tab, "text_x", "textX", "TextX", default=0) or 0)
-            text_y_abs = int(self.get_tab_attr(tab, "text_y", "textY", "TextY", default=0) or 0)
-
-            forced_color = self.readable_text_color_for_area(
-                tab_x_abs + text_x_abs,
-                tab_y_abs + text_y_abs,
-                width,
-                24
-            )
-
-            self.safe_set_markup_or_text(label, markup, label_text, forced_color=forced_color)
-
-            label.set_xalign(0.5)
-
-            text_x = int(self.get_tab_attr(tab, "text_x", "textX", "TextX", default=0) or 0)
-            text_y = int(self.get_tab_attr(tab, "text_y", "textY", "TextY", default=0) or 0)
-
-            label.set_size_request(width, 22)
+            label.set_markup(normal_markup)
+            label.set_xalign(xalign)
+            label.set_yalign(0)
+            label.set_single_line_mode(True)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            label.set_size_request(text_width, -1)
             container.put(label, text_x, text_y)
+            event.tab_label = label
+            event.tab_normal_markup = normal_markup
+            event.tab_selected_markup = selected_markup
+            event.set_tooltip_text(caption)
 
         event.add(container)
         event.set_size_request(width, height)
@@ -3435,31 +3437,18 @@ class XFCEMenuWindow(Gtk.Window):
             self.active_tab_event = event
             self.set_tab_selected(event, True)
 
-    def extract_tab_label_text(self, tab):
-        name = self.get_tab_attr(tab, "name", "Name", default="") or ""
-        markup = self.get_tab_attr(tab, "markup", "Markup", default="") or ""
-
-        if markup:
-            plain = re.sub(r"<[^>]+>", "", str(markup))
-            plain = html.unescape(plain).strip()
-
-            if plain:
-                return plain
-
-        return str(name)
-
     def set_tab_selected(self, event, selected):
         bg_widget = getattr(event, "bg_widget", None)
+        if bg_widget:
+            pixbuf = event.selected_pixbuf if selected else event.normal_pixbuf
+            if pixbuf:
+                bg_widget.set_from_pixbuf(pixbuf)
+            else:
+                bg_widget.clear()
 
-        if not bg_widget:
-            return
-
-        pixbuf = getattr(event, "selected_pixbuf", None) if selected else getattr(event, "normal_pixbuf", None)
-
-        if pixbuf:
-            bg_widget.set_from_pixbuf(pixbuf)
-        else:
-            bg_widget.clear()
+        label = getattr(event, "tab_label", None)
+        if label is not None:
+            label.set_markup(event.tab_selected_markup if selected else event.tab_normal_markup)
 
     def clear_active_tab(self):
         if self.active_tab_event:
